@@ -13,9 +13,14 @@ PACKING_KEYS = (
     "cartilla_packing_abastecimiento_uva_calidad",
     "cartilla_packing_linea_uva_calidad",
     "cartilla_packing_paletizado_uva_calidad",
+    "cartilla_packing_paletizado_calidad",
     "cartilla_packing_ingreso_planta_uva_calidad",
 )
-ALLOWED_TYPES = {"PLANTA", "CONTROL_CALIDAD", "LUGAR_PRODUCCION"}
+ALLOWED_TYPES = {
+    "PLANTA", "CONTROL_CALIDAD", "LUGAR_PRODUCCION",
+    "CODIGO_LUGAR", "ETIQUETA", "ENVASE", "CATEGORIA",
+    "CALIBRE", "COLOR", "DESTINO",
+}
 
 
 def _authorized(user):
@@ -69,7 +74,7 @@ class PackingCalidadCatalogView(APIView):
             code = str(item.get("codigoLugarProduccion", "")).strip()
             if kind not in ALLOWED_TYPES:
                 return Response({"detail": "Tipo de catálogo no permitido."}, status=400)
-            if kind in ("PLANTA", "CONTROL_CALIDAD"):
+            if kind != "LUGAR_PRODUCCION":
                 if not value or len(value) > 160:
                     return Response({"detail": "El nombre es obligatorio y admite hasta 160 caracteres."}, status=400)
                 fund = code = ""
