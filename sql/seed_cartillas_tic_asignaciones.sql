@@ -15,7 +15,7 @@ BEGIN TRY
  (N'cartilla_tic_equipos',N'Plantilla TIC Equipos',N'REGISTRO Y CONTROL DE EQUIPOS TIC',N'equipos'),
  (N'cartilla_tic_entregas',N'Plantilla TIC Entregas',N'ASIGNACIÓN Y ENTREGA DE EQUIPOS TIC',N'entregas'),
  (N'cartilla_tic_devoluciones',N'Plantilla TIC Devoluciones',N'DEVOLUCIÓN Y RECEPCIÓN DE EQUIPOS TIC',N'devoluciones'),
- (N'cartilla_tic_informes_tecnicos',N'Plantilla TIC Informes técnicos',N'FALLAS, MANTENIMIENTO Y REPARACIÓN DE EQUIPOS TIC',N'informes'),
+ (N'cartilla_tic_informes_tecnicos',N'Plantilla TIC Informes',N'FALLAS, MANTENIMIENTO Y REPARACIÓN DE EQUIPOS TIC',N'informes'),
  (N'cartilla_tic_ampliaciones',N'Plantilla TIC Ampliaciones',N'AMPLIACIÓN Y REEMPLAZO DE COMPONENTES TIC',N'ampliaciones'),
  (N'cartilla_tic_trabajadores',N'Plantilla TIC Trabajadores',N'PADRÓN DE TRABAJADORES Y RESPONSABLES TIC',N'trabajadores'),
  (N'cartilla_tic_recursos',N'Plantilla TIC Consumibles y servicios',N'CONTROL DE CONSUMIBLES, LÍNEAS Y SERVICIOS TIC',N'recursos'),
