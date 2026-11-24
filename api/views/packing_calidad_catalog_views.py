@@ -21,6 +21,10 @@ ALLOWED_TYPES = {
     "CODIGO_LUGAR", "ETIQUETA", "ENVASE", "CATEGORIA",
     "CALIBRE", "COLOR", "DESTINO",
 }
+PALETIZADO_TYPES = {
+    "CODIGO_LUGAR", "ETIQUETA", "ENVASE", "CATEGORIA",
+    "CALIBRE", "COLOR", "DESTINO",
+}
 
 
 def _authorized(user):
@@ -31,6 +35,14 @@ def _authorized(user):
         plantilla__codigo__in=PACKING_KEYS,
         plantilla__is_active=True,
         plantilla__deleted_at__isnull=True,
+    ).exists()
+
+
+def _authorized_paletizado(user):
+    return UserPlantilla.objects.filter(
+        user_id=user.pk, estado="Activo", deleted_at__isnull=True,
+        plantilla__codigo="cartilla_packing_paletizado_calidad",
+        plantilla__is_active=True, plantilla__deleted_at__isnull=True,
     ).exists()
 
 
@@ -104,3 +116,68 @@ class PackingCalidadCatalogView(APIView):
             return Response({"detail": "No se pudo guardar el catálogo. Reintente cuando vuelva la conexión."},
                             status=status.HTTP_503_SERVICE_UNAVAILABLE)
         return Response({"items": items, "catalogReady": True}, status=status.HTTP_200_OK)
+
+
+class PackingCalidadCatalogOptionView(PackingCalidadCatalogView):
+    """Corrige o desactiva opciones de la cartilla nueva sin alterar registros previos."""
+    http_method_names = ["patch", "delete", "options"]
+
+    def _validate(self, request):
+        if not _authorized_paletizado(request.user):
+            return None, Response({"detail": "Se requiere tener asignada la cartilla Packing Paletizado - Calidad."}, status=403)
+        kind = str(request.data.get("tipo", "")).strip().upper()
+        old_value = str(request.data.get("valorAnterior", "")).strip()
+        if kind not in PALETIZADO_TYPES or not old_value:
+            return None, Response({"detail": "La opción seleccionada no es válida."}, status=400)
+        return (kind, old_value), None
+
+    def _change(self, request, new_value=None):
+        validated, error = self._validate(request)
+        if error is not None:
+            return error
+        kind, old_value = validated
+        if new_value is not None:
+            new_value = str(new_value).strip()
+            if not new_value or len(new_value) > 160:
+                return Response({"detail": "El nombre es obligatorio y admite hasta 160 caracteres."}, status=400)
+        try:
+            with transaction.atomic(using="default"):
+                with connections["default"].cursor() as cursor:
+                    cursor.execute("""
+                        SELECT CatalogoId FROM dbo.CartillaPackingCalidadCatalogo WITH (UPDLOCK,HOLDLOCK)
+                        WHERE Tipo=%s AND Valor=%s AND Activo=1
+                    """, [kind, old_value])
+                    row = cursor.fetchone()
+                    if row is None:
+                        return Response({"detail": "La opción ya no está disponible. Sincronice el catálogo."}, status=404)
+                    if new_value is not None and new_value != old_value:
+                        cursor.execute("""
+                            SELECT CatalogoId FROM dbo.CartillaPackingCalidadCatalogo WITH (UPDLOCK,HOLDLOCK)
+                            WHERE Tipo=%s AND Valor=%s AND Activo=1 AND CatalogoId<>%s
+                        """, [kind, new_value, row[0]])
+                        if cursor.fetchone() is not None:
+                            return Response({"detail": "Ya existe una opción con ese nombre."}, status=409)
+                    if new_value is None or new_value != old_value:
+                        cursor.execute("""
+                            UPDATE dbo.CartillaPackingCalidadCatalogo SET Activo=0
+                            WHERE CatalogoId=%s AND Activo=1
+                        """, [row[0]])
+                        if new_value is not None:
+                            cursor.execute("""
+                                INSERT INTO dbo.CartillaPackingCalidadCatalogo
+                                  (Tipo,Valor,CreadoPorUserId,Activo,CreadoEn)
+                                VALUES (%s,%s,%s,1,SYSDATETIME())
+                            """, [kind, new_value, request.user.pk])
+                    items = self._read(cursor)
+        except Exception:
+            return Response({"detail": "No se pudo actualizar el catálogo. Reintente cuando vuelva la conexión."},
+                            status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        return Response({"items": items, "catalogReady": True})
+
+    def patch(self, request):
+        if "valor" not in request.data or request.data.get("valor") is None:
+            return Response({"detail": "Indique el nuevo nombre de la opción."}, status=400)
+        return self._change(request, request.data.get("valor"))
+
+    def delete(self, request):
+        return self._change(request)

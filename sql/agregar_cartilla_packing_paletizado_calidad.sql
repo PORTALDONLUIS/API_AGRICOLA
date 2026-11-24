@@ -61,7 +61,7 @@ BEGIN TRY
     FROM @catalogSeed s
     WHERE NOT EXISTS (
         SELECT 1 FROM dbo.CartillaPackingCalidadCatalogo c WITH (UPDLOCK, HOLDLOCK)
-        WHERE c.Tipo = s.Tipo AND c.Valor = s.Valor AND c.Activo = 1
+        WHERE c.Tipo = s.Tipo AND c.Valor = s.Valor
     );
 
     DECLARE @area INT, @oldId INT, @newId INT, @now DATETIME2(0) = SYSDATETIME();
