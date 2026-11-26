@@ -33,10 +33,11 @@ class TicBridgeTests(unittest.TestCase):
         return req
     @patch('api.views.tic_views.requests.request')
     def test_transmite_token_y_pdf_sin_redireccion(self, remote):
-        remote.return_value=Mock(status_code=200, content=b'%PDF-test', headers={'Content-Type':'application/pdf','Content-Disposition':'attachment; filename="tic.pdf"'})
-        result=puente_tic(self.request(), recurso='pdf', ident='equipo/1')
+        remote.return_value=Mock(status_code=200, content=b'%PDF-test', headers={'Content-Type':'application/pdf','Content-Disposition':'attachment; filename="informe-mantenimiento-preventivo-pc004-1-2026-11-26.pdf"'})
+        result=puente_tic(self.request(), recurso='pdf', ident='informe/48')
         self.assertEqual(result.status_code,200)
         self.assertTrue(result.content.startswith(b'%PDF-'))
+        self.assertEqual(result['Content-Disposition'], 'attachment; filename="informe-mantenimiento-preventivo-pc004-1-2026-11-26.pdf"')
         self.assertEqual(remote.call_args.kwargs['headers']['Authorization'],'Bearer test-signed')
         self.assertFalse(remote.call_args.kwargs['allow_redirects'])
     @patch('api.views.tic_views.requests.request')
@@ -59,9 +60,10 @@ class TicBridgeTests(unittest.TestCase):
         cursor=MagicMock()
         cursor.__enter__.return_value.fetchone.return_value=(4023,'DCULQUI')
         con=MagicMock(); con.cursor.return_value=cursor
-        with patch('django.db.connections', {'PORTAL_AEI':con}):
-            response=identidad_tic(self.request())
-        self.assertEqual(response.data,{'id':4023,'username':'DCULQUI','tic_templates':['cartilla_tic_equipos']})
+        with patch('api.views.tic_views.plantillas_tic_activas', return_value=['cartilla_tic_inventario']):
+            with patch('django.db.connections', {'PORTAL_AEI':con}):
+                response=identidad_tic(self.request())
+        self.assertEqual(response.data,{'id':4023,'username':'DCULQUI','tic_templates':['cartilla_tic_inventario']})
         self.assertEqual(cursor.__enter__.return_value.execute.call_args.args[1],['DCULQUI'])
     def test_sin_sesion_no_autentica(self):
         request=APIRequestFactory().get('/api/tic/identidad/')

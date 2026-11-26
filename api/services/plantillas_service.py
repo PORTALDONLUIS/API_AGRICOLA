@@ -41,13 +41,21 @@ def obtener_plantillas_asignadas(user, since_str=None):
         print("🧪 EJEMPLO PLANTILLA:",
               p.id, p.codigo, p.nombre, p.is_active)
 
+    deleted_plantillas = sorted({
+        x.plantilla_id
+        for x in up_list
+        if x.plantilla.deleted_at
+        or not x.plantilla.is_active
+        or x.deleted_at
+        or str(x.estado or "").strip().lower() != "activo"
+    })
     return {
         "serverTime": timezone.now(),
         "plantillas": plantillas,
         "assignment_by_plantilla": {x.plantilla_id: x for x in up_list},
         "deleted": {
-            "plantillas": [p.id for p in plantillas if p.deleted_at],
-            "assignments": [x.id for x in up_list if x.deleted_at],
+            "plantillas": deleted_plantillas,
+            "assignments": [x.id for x in up_list if x.deleted_at or str(x.estado or "").strip().lower() != "activo"],
         },
     }
 

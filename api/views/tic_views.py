@@ -73,8 +73,10 @@ def puente_tic(request, recurso, ident=''):
         if not request.content_type.startswith('multipart/form-data'):
             return Response({'error': 'Se requiere un formulario multipart.'}, status=400)
         data = [(k, v) for k, valores in request.POST.lists() for v in valores]
-        if any(f.size > 10 * 1024 * 1024 for f in request.FILES.values()):
-            return Response({'error': 'Cada evidencia admite 10 MB.'}, status=400)
+        for campo_f, archivo in request.FILES.items():
+            limite_mb = 15 if campo_f == 'documento_denuncia' else 10
+            if archivo.size > limite_mb * 1024 * 1024:
+                return Response({'error': 'Cada archivo {} admite hasta {} MB.'.format('PDF' if campo_f == 'documento_denuncia' else 'de evidencia', limite_mb)}, status=400)
         files = [(k, (f.name, f.file, f.content_type)) for k, valores in request.FILES.lists() for f in valores]
     try:
         remote = requests.request(request.method, url, headers=headers,
