@@ -62,7 +62,7 @@ def puente_tic(request, recurso, ident=''):
         return Response({'error': 'Operación no válida.'}, status=404)
     if request.method == 'POST' and recurso != 'confirmar':
         return Response({'error': 'Operación no válida.'}, status=405)
-    if int(request.META.get('CONTENT_LENGTH') or 0) > 23 * 1024 * 1024:
+    if int(request.META.get('CONTENT_LENGTH') or 0) > 50 * 1024 * 1024:
         return Response({'error': 'El envío supera el tamaño permitido.'}, status=413)
     base = os.environ.get('DONTEC_TIC_WEB_URL', 'http://127.0.0.1:7000').rstrip('/')
     url = base + '/tic/asignaciones/movil/' + recurso + '/' + (ident + '/' if ident else '')
@@ -73,10 +73,11 @@ def puente_tic(request, recurso, ident=''):
         if not request.content_type.startswith('multipart/form-data'):
             return Response({'error': 'Se requiere un formulario multipart.'}, status=400)
         data = [(k, v) for k, valores in request.POST.lists() for v in valores]
-        for campo_f, archivo in request.FILES.items():
+        for campo_f, archivos in request.FILES.lists():
             limite_mb = 15 if campo_f == 'documento_denuncia' else 10
-            if archivo.size > limite_mb * 1024 * 1024:
-                return Response({'error': 'Cada archivo {} admite hasta {} MB.'.format('PDF' if campo_f == 'documento_denuncia' else 'de evidencia', limite_mb)}, status=400)
+            for archivo in archivos:
+                if archivo.size > limite_mb * 1024 * 1024:
+                    return Response({'error': 'Cada archivo {} admite hasta {} MB.'.format('PDF' if campo_f == 'documento_denuncia' else 'de evidencia', limite_mb)}, status=400)
         files = [(k, (f.name, f.file, f.content_type)) for k, valores in request.FILES.lists() for f in valores]
     try:
         remote = requests.request(request.method, url, headers=headers,

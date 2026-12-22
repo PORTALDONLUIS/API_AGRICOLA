@@ -51,6 +51,15 @@ class TicBridgeTests(unittest.TestCase):
         self.assertEqual(result.status_code,200)
         self.assertEqual([v for k,v in remote.call_args.kwargs['data'] if k=='ram_capacidad'],['8','16'])
     @patch('api.views.tic_views.requests.request')
+    def test_post_reenvia_multiples_fotos_dinamicas(self, remote):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        remote.return_value=Mock(status_code=200,content=b'{"ok":true}',headers={'Content-Type':'application/json'})
+        fotos=[SimpleUploadedFile(f'a{i}.jpg', b'img', content_type='image/jpeg') for i in range(4)]
+        result=puente_tic(self.request('post',{'fotos_antes':fotos,'operacion_id':'uuid'}), recurso='confirmar')
+        self.assertEqual(result.status_code,200)
+        enviadas=[f[1][0] for f in remote.call_args.kwargs['files'] if f[0]=='fotos_antes']
+        self.assertEqual(enviadas,['a0.jpg','a1.jpg','a2.jpg','a3.jpg'])
+    @patch('api.views.tic_views.requests.request')
     def test_usuario_inactivo_y_destino_invalido_no_llegan_a_web(self, remote):
         self.assertEqual(puente_tic(self.request(active=False),recurso='catalogo').status_code,403)
         self.assertEqual(puente_tic(self.request(),recurso='pdf',ident='../secreto').status_code,404)
